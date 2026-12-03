@@ -1,0 +1,155 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#5b4bdb">
+<meta name="description" content="自分専用の懸賞管理・応募サポートアプリ">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon.svg" type="image/svg+xml">
+<title>懸賞オート</title>
+<style>
+:root{font-family:system-ui,-apple-system,"Noto Sans JP",sans-serif;color:#202033;background:#f6f5fb}
+*{box-sizing:border-box}body{margin:0;padding:0 0 88px}
+header{background:linear-gradient(135deg,#5545cf,#8776f4);color:white;padding:22px 18px 26px;border-radius:0 0 24px 24px}
+h1{font-size:24px;margin:0 0 5px}header p{margin:0;opacity:.9;font-size:13px}
+main{max-width:760px;margin:auto;padding:16px}
+.stats{display:grid;grid-template-columns:repeat(3,1fr);gap:9px;margin-top:-5px}
+.stat,.panel,.item{background:white;border:1px solid #eceaf5;border-radius:17px;padding:14px;box-shadow:0 4px 18px #24204a0a}
+.stat strong{display:block;font-size:25px;color:#5545cf}.stat span{font-size:11px;color:#777}
+.panel{margin-top:14px}.panel h2{font-size:16px;margin:0 0 12px}
+.tabs{display:flex;gap:8px;overflow:auto;margin:14px 0}
+button,.tab{border:0;border-radius:12px;padding:11px 14px;font-weight:650;font-size:14px;cursor:pointer}
+.primary{background:#5b4bdb;color:white}.secondary{background:#efedff;color:#5143c5}.plain{background:#f1f1f5;color:#444}.danger{background:#fff0f0;color:#b83232}
+.tab{white-space:nowrap;background:#eeedf4;color:#555}.tab.active{background:#5b4bdb;color:white}
+input,textarea,select{width:100%;border:1px solid #dedce9;border-radius:11px;padding:12px;font:inherit;background:#fff;margin:5px 0 10px}
+label{font-size:12px;font-weight:650;color:#555}
+.row{display:flex;gap:8px;align-items:center}.row>*{flex:1}
+.item{margin:9px 0}.item h3{font-size:15px;margin:0 0 6px}.muted{font-size:12px;color:#777}.pill{font-size:11px;background:#efedff;color:#5143c5;border-radius:99px;padding:4px 8px}
+.item-actions{display:flex;gap:7px;flex-wrap:wrap;margin-top:10px}.item-actions button{font-size:12px;padding:9px 11px}
+.empty{text-align:center;color:#777;padding:26px 8px;font-size:13px}
+.notice{font-size:12px;line-height:1.65;color:#655f78;background:#f2f0ff;border-radius:12px;padding:11px;margin:10px 0}
+nav{position:fixed;bottom:0;left:0;right:0;background:#fff;border-top:1px solid #e8e6ef;display:flex;justify-content:center;padding:10px max(12px,env(safe-area-inset-right)) calc(10px + env(safe-area-inset-bottom));z-index:3}
+nav button{background:transparent;color:#5b4bdb;max-width:250px;width:100%}
+dialog{border:0;border-radius:20px;width:min(92vw,520px);padding:20px;box-shadow:0 12px 60px #1115;max-height:88vh;overflow:auto}
+dialog::backdrop{background:#17142b88}dialog h2{margin:0 0 12px;font-size:18px}
+.small{font-size:11px;color:#888}.hidden{display:none!important}
+@media(min-width:600px){main{padding:22px}.stat{padding:18px}}
+</style>
+</head>
+<body>
+<header>
+  <h1>🎁 懸賞オート</h1>
+  <p>自分専用・懸賞管理＆応募サポート</p>
+</header>
+<main>
+  <section class="stats">
+    <div class="stat"><strong id="countAll">0</strong><span>登録した懸賞</span></div>
+    <div class="stat"><strong id="countTodo">0</strong><span>未応募</span></div>
+    <div class="stat"><strong id="countDone">0</strong><span>応募済み</span></div>
+  </section>
+
+  <section id="home">
+    <div class="panel">
+      <div class="row"><h2>懸賞リスト</h2><button class="primary" id="addBtn">＋ 登録</button></div>
+      <div class="tabs">
+        <button class="tab active" data-filter="all">すべて</button>
+        <button class="tab" data-filter="todo">未応募</button>
+        <button class="tab" data-filter="done">応募済み</button>
+      </div>
+      <div id="giveawayList"></div>
+    </div>
+    <div class="notice">現在は懸賞情報を手動登録して管理する初期版です。次の開発段階で、利用規約・公開範囲を確認できる情報源から自動収集する機能を追加します。</div>
+  </section>
+
+  <section id="profile" class="hidden">
+    <div class="panel">
+      <h2>応募プロフィール</h2>
+      <p class="muted">入力内容はこのブラウザの端末内に保存します。外部サーバーには送信しません。</p>
+      <label>氏名</label><input id="pName" autocomplete="name" placeholder="例：山田 太郎">
+      <label>ふりがな</label><input id="pKana" placeholder="例：やまだ たろう">
+      <label>郵便番号</label><input id="pPost" inputmode="numeric" autocomplete="postal-code" placeholder="例：123-4567">
+      <label>住所</label><input id="pAddress" autocomplete="street-address" placeholder="都道府県・市区町村・番地">
+      <label>電話番号</label><input id="pPhone" inputmode="tel" autocomplete="tel" placeholder="例：09012345678">
+      <label>メールアドレス</label><input id="pEmail" type="email" autocomplete="email" placeholder="例：you@example.com">
+      <div class="notice">共有端末では保存しないでください。応募先へ情報を送る前に、応募条件・個人情報の利用目的・送信内容を必ず確認してください。</div>
+      <div class="row">
+        <button class="primary" id="saveProfile">プロフィールを保存</button>
+        <button class="danger" id="deleteProfile">消去</button>
+      </div>
+      <p id="profileMsg" class="small" aria-live="polite"></p>
+    </div>
+    <div class="panel">
+      <h2>データ管理</h2>
+      <p class="muted">登録した懸賞とプロフィールはこの端末のブラウザ内に保存されます。</p>
+      <button class="secondary" id="exportData">バックアップを書き出す</button>
+      <label style="display:block;margin-top:12px">バックアップを読み込む</label>
+      <input type="file" id="importFile" accept="application/json">
+      <button class="danger" id="clearAll">すべてのデータを削除</button>
+    </div>
+  </section>
+</main>
+<nav><button id="navHome">🎁 懸賞リスト　　│　　👤 プロフィール</button></nav>
+
+<dialog id="giveawayDialog">
+  <h2>懸賞を登録</h2>
+  <label>懸賞名 *</label><input id="gTitle" placeholder="例：春のプレゼントキャンペーン">
+  <label>賞品</label><input id="gPrize" placeholder="例：商品券 10,000円分">
+  <label>応募ページURL *</label><input id="gUrl" type="url" placeholder="https://...">
+  <label>応募締切</label><input id="gDeadline" type="date">
+  <label>メモ</label><textarea id="gNote" rows="2" placeholder="応募条件など"></textarea>
+  <div class="row"><button class="primary" id="saveGiveaway">保存</button><button class="plain" id="cancelGiveaway">キャンセル</button></div>
+  <p class="small">URLは https:// から始まるページを登録してください。</p>
+</dialog>
+
+<script>
+const $ = id => document.getElementById(id);
+const STORE='kensho_auto_v1';
+let data={giveaways:[],profile:{}}, filter='all';
+try{data={...data,...JSON.parse(localStorage.getItem(STORE)||'{}')}}catch(e){}
+function persist(){localStorage.setItem(STORE,JSON.stringify(data));render()}
+function esc(s=''){return String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))}
+function render(){
+ $('countAll').textContent=data.giveaways.length;
+ $('countTodo').textContent=data.giveaways.filter(x=>!x.done).length;
+ $('countDone').textContent=data.giveaways.filter(x=>x.done).length;
+ const arr=data.giveaways.filter(x=>filter==='all'||(filter==='done'?x.done:!x.done));
+ $('giveawayList').innerHTML=arr.length?arr.map(x=>`<article class="item">
+  <div class="row"><h3>${esc(x.title)}</h3><span class="pill">${x.done?'応募済み':'未応募'}</span></div>
+  ${x.prize?`<div class="muted">賞品：${esc(x.prize)}</div>`:''}
+  ${x.deadline?`<div class="muted">締切：${esc(x.deadline)}</div>`:''}
+  ${x.note?`<div class="muted">${esc(x.note)}</div>`:''}
+  <div class="item-actions">
+   <button class="secondary" onclick="openEntry('${x.id}')">応募ページを開く</button>
+   <button class="plain" onclick="toggleDone('${x.id}')">${x.done?'未応募に戻す':'応募済みにする'}</button>
+   <button class="danger" onclick="removeEntry('${x.id}')">削除</button>
+  </div></article>`).join(''):'<div class="empty">まだ懸賞が登録されていません。<br>「＋ 登録」から追加できます。</div>';
+}
+function openEntry(id){const x=data.giveaways.find(v=>v.id===id);if(x)window.open(x.url,'_blank','noopener')}
+function toggleDone(id){data.giveaways=data.giveaways.map(x=>x.id===id?{...x,done:!x.done}:x);persist()}
+function removeEntry(id){if(confirm('この懸賞を削除しますか？')){data.giveaways=data.giveaways.filter(x=>x.id!==id);persist()}}
+window.openEntry=openEntry;window.toggleDone=toggleDone;window.removeEntry=removeEntry;
+$('addBtn').onclick=()=>{$('giveawayDialog').showModal()};
+$('cancelGiveaway').onclick=()=> $('giveawayDialog').close();
+$('saveGiveaway').onclick=()=>{
+ const title=$('gTitle').value.trim(),url=$('gUrl').value.trim();
+ if(!title||!/^https:\/\/\S+/i.test(url)){alert('懸賞名と https:// から始まるURLを入力してください。');return}
+ data.giveaways.unshift({id:crypto.randomUUID(),title,prize:$('gPrize').value.trim(),url,deadline:$('gDeadline').value,note:$('gNote').value.trim(),done:false});
+ ['gTitle','gPrize','gUrl','gDeadline','gNote'].forEach(id=>$(id).value='');
+ $('giveawayDialog').close();persist();
+};
+document.querySelectorAll('.tab').forEach(b=>b.onclick=()=>{filter=b.dataset.filter;document.querySelectorAll('.tab').forEach(t=>t.classList.toggle('active',t===b));render()});
+function showPage(which){$('home').classList.toggle('hidden',which!=='home');$('profile').classList.toggle('hidden',which!=='profile');if(which==='profile')loadProfile()}
+$('navHome').onclick=()=>showPage($('home').classList.contains('hidden')?'home':'profile');
+const profileFields={pName:'name',pKana:'kana',pPost:'post',pAddress:'address',pPhone:'phone',pEmail:'email'};
+function loadProfile(){for(const [id,key] of Object.entries(profileFields))$(id).value=data.profile[key]||''}
+$('saveProfile').onclick=()=>{for(const [id,key] of Object.entries(profileFields))data.profile[key]=$(id).value.trim();persist();$('profileMsg').textContent='プロフィールをこの端末に保存しました。'};
+$('deleteProfile').onclick=()=>{if(confirm('プロフィールを消去しますか？')){data.profile={};persist();loadProfile();$('profileMsg').textContent='プロフィールを消去しました。'}};
+$('exportData').onclick=()=>{const blob=new Blob([JSON.stringify(data,null,2)],{type:'application/json'});const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download='kensho-auto-backup.json';a.click();URL.revokeObjectURL(a.href)};
+$('importFile').onchange=async e=>{const f=e.target.files[0];if(!f)return;try{const d=JSON.parse(await f.text());if(!Array.isArray(d.giveaways)||typeof d.profile!=='object')throw 0;data=d;persist();alert('バックアップを読み込みました')}catch(_){alert('ファイル形式が正しくありません')}e.target.value=''};
+$('clearAll').onclick=()=>{if(confirm('懸賞とプロフィールをすべて削除します。この操作は元に戻せません。')){data={giveaways:[],profile:{}};persist();loadProfile()}};
+if('serviceWorker' in navigator && location.protocol.startsWith('http'))navigator.serviceWorker.register('./sw.js').catch(()=>{});
+render();
+</script>
+</body>
+</html>
